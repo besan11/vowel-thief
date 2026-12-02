@@ -1,0 +1,182 @@
+/* Vowel Thief — detective-noir look: deep navy, gold evidence markers, green
+   for a recovered vowel, red for a wrong guess. All type is DejaVu Sans from
+   game/fonts, so the game renders the same with no network. */
+@font-face {
+  font-family: 'Vowel Sans';
+  src: url('./fonts/DejaVuSans.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Vowel Sans';
+  src: url('./fonts/DejaVuSans-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: 'Vowel Sans', sans-serif;
+  background: #0e1320 radial-gradient(ellipse at 50% 0%, #1b2540 0%, #0e1320 62%);
+  color: #f2ede0;
+  min-height: 100vh;
+}
+#app { max-width: 920px; margin: 0 auto; padding: 10px 22px 18px; }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- header HUD (play screen) ---- */
+#hud {
+  display: flex; align-items: center; gap: 18px;
+  background: #161d2e; border: 1px solid #2c3a58; border-radius: 10px;
+  padding: 8px 14px; margin-bottom: 12px;
+}
+#hud[hidden] { display: none; }
+.hud-stat { display: flex; flex-direction: column; line-height: 1.05; }
+.hud-label { font-size: 10px; letter-spacing: 2px; color: #93a1bd; font-weight: 700; }
+.hud-value { font-size: 22px; font-weight: 700; color: #f5b942; }
+.hud-timer { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 190px; }
+#hud-timer-fill { height: 10px; background: #3ddc84; border-radius: 5px; flex: 1; }
+#hud-timer-fill.low { background: #ff5a5a; }
+#hud-timer-text { font-weight: 700; font-size: 15px; }
+.heart { font-size: 18px; margin-right: 2px; }
+.heart.on { color: #ff5a5a; }
+.heart.off { color: #3a4a6b; }
+
+/* ---- shared screen pieces ---- */
+.screen[hidden] { display: none; }
+.kicker {
+  text-align: center; font-size: 12px; letter-spacing: 3px; font-weight: 700;
+  color: #f5b942; margin: 2px 0 4px;
+}
+h1 {
+  text-align: center; font-size: 58px; line-height: 0.95; margin: 0 0 8px;
+  letter-spacing: 4px; color: #f2ede0;
+  text-shadow: 0 3px 0 #7a5a12, 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+.tagline { text-align: center; font-size: 16px; color: #c8d0e2; margin: 0 0 12px; }
+.foot { text-align: center; font-size: 12px; color: #7f8ba3; margin: 10px 0 0; }
+
+/* ---- word tiles ---- */
+.tiles { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; }
+.tile {
+  width: 56px; height: 62px; display: flex; align-items: center; justify-content: center;
+  font-size: 32px; font-weight: 700; border-radius: 8px;
+  background: #1c2438; border: 2px solid #33415f; color: #f2ede0;
+}
+.tile.consonant { background: #232c44; }
+.tile.slot { cursor: pointer; background: #141a2b; border-style: dashed; color: #f5b942; }
+.tile.slot.selected { border-color: #f5b942; border-style: solid; box-shadow: 0 0 0 3px rgba(245, 185, 66, 0.35); }
+.tile.slot.filled { background: #12351f; border-color: #3ddc84; border-style: solid; color: #7df0a8; }
+.tile.slot.wrong { background: #3d1414; border-color: #ff5a5a; border-style: solid; color: #ff8a8a; animation: shake 0.3s; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+/* ---- title screen ---- */
+.sample {
+  background: #161d2e; border: 1px solid #2c3a58; border-radius: 10px;
+  padding: 10px 14px; margin-bottom: 10px; text-align: center;
+}
+.sample-label { font-size: 11px; letter-spacing: 2px; font-weight: 700; color: #93a1bd; }
+.sample-tiles { margin: 8px 0 6px; }
+.sample-tiles .tile { width: 46px; height: 52px; font-size: 26px; }
+.sample-answer { font-size: 15px; color: #c8d0e2; }
+.vowel-gold { color: #f5b942; font-weight: 700; }
+.howto {
+  background: #131a2a; border: 1px solid #2c3a58; border-radius: 10px;
+  padding: 10px 18px 8px; margin-bottom: 10px;
+}
+.howto h2 { font-size: 14px; letter-spacing: 3px; color: #f5b942; margin: 0 0 6px; }
+.howto ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.45; color: #d5dbe8; }
+.howto li { margin-bottom: 3px; }
+.howto b { color: #f2ede0; }
+.controls { font-size: 12px; color: #93a1bd; margin: 8px 0 2px; line-height: 1.4; }
+.controls b { color: #f5b942; }
+
+/* ---- Vowel Vault ---- */
+.vault {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #1a1408; border: 1px solid #6b5218; border-radius: 10px;
+  padding: 8px 12px; margin-bottom: 12px;
+}
+.vault-label { font-size: 12px; letter-spacing: 2px; font-weight: 700; color: #f5b942; }
+.vault-chip {
+  width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  font-size: 19px; font-weight: 700; border-radius: 50%;
+  background: #241d0c; border: 2px dashed #6b5218; color: #6b7a94;
+}
+.vault-chip.collected { background: #f5b942; border-style: solid; border-color: #f5b942; color: #241d0c; }
+.vault-note { font-size: 12px; color: #a98f4e; }
+
+/* ---- buttons ---- */
+.big-button {
+  display: block; margin: 0 auto; padding: 14px 42px;
+  font-family: inherit; font-size: 20px; font-weight: 700; letter-spacing: 2px;
+  color: #241d0c; background: #f5b942; border: none; border-radius: 10px; cursor: pointer;
+  box-shadow: 0 4px 0 #7a5a12;
+}
+.big-button:hover { background: #ffcb5e; }
+.big-button:active { transform: translateY(3px); box-shadow: 0 1px 0 #7a5a12; }
+.small-button {
+  font-family: inherit; font-size: 14px; font-weight: 700; letter-spacing: 1px;
+  color: #f2ede0; background: #232c44; border: 1px solid #33415f; border-radius: 8px;
+  padding: 9px 18px; cursor: pointer;
+}
+.small-button:hover { background: #2c3854; }
+
+/* ---- play screen ---- */
+#screen-play { padding-top: 64px; }
+.round-head { display: flex; align-items: center; gap: 12px; margin: 2px 0 10px; }
+.category-pill {
+  background: #f5b942; color: #241d0c; font-size: 12px; font-weight: 700;
+  letter-spacing: 2px; border-radius: 20px; padding: 5px 14px;
+}
+.round-label { font-size: 13px; letter-spacing: 2px; font-weight: 700; color: #93a1bd; }
+.vault-tag {
+  margin-left: auto; background: #3d2c05; color: #f5b942; border: 1px solid #f5b942;
+  font-size: 12px; font-weight: 700; letter-spacing: 2px; border-radius: 20px; padding: 5px 12px;
+}
+.clue { text-align: center; font-size: 19px; color: #d5dbe8; margin: 4px 0 16px; font-style: italic; }
+.word-tiles { margin-bottom: 14px; min-height: 62px; }
+.feedback { text-align: center; font-size: 16px; min-height: 24px; margin: 0 0 12px; font-weight: 700; }
+.feedback.info { color: #c8d0e2; }
+.feedback.good { color: #7df0a8; }
+.feedback.bad { color: #ff8a8a; }
+.vowel-bank { display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; }
+.vowel-button {
+  width: 76px; height: 76px; font-family: inherit; font-size: 36px; font-weight: 700;
+  color: #f2ede0; background: #1c2438; border: 2px solid #33415f; border-radius: 12px; cursor: pointer;
+}
+.vowel-button:hover { border-color: #f5b942; color: #f5b942; }
+.vowel-button.used-good { background: #12351f; border-color: #3ddc84; color: #7df0a8; }
+.vowel-button.used-bad { background: #3d1414; border-color: #ff5a5a; color: #ff8a8a; }
+.play-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
+.hint-note { font-size: 12px; color: #7f8ba3; }
+.round-dots { display: flex; justify-content: center; gap: 7px; margin-top: 2px; }
+.round-dot {
+  width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; border-radius: 50%;
+  background: #161d2e; border: 1px solid #2c3a58; color: #5f6c88;
+}
+.round-dot.done { background: #12351f; border-color: #3ddc84; color: #7df0a8; }
+.round-dot.current { background: #f5b942; border-color: #f5b942; color: #241d0c; }
+.round-dot.vault-dot { border-style: dashed; }
+
+/* ---- end screen ---- */
+#screen-end { padding-top: 84px; }
+.end-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 0 0 16px; }
+.end-word-chip {
+  background: #12351f; border: 1px solid #3ddc84; color: #7df0a8;
+  font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  border-radius: 16px; padding: 5px 12px;
+}
+#end-headline { font-size: 44px; }
+.stats { display: flex; justify-content: center; gap: 14px; margin: 14px 0; }
+.stat {
+  display: flex; flex-direction: column; align-items: center;
+  background: #161d2e; border: 1px solid #2c3a58; border-radius: 10px;
+  padding: 12px 18px; min-width: 130px;
+}
+.stat-value { font-size: 30px; font-weight: 700; color: #f5b942; }
+.stat-label { font-size: 10px; letter-spacing: 2px; color: #93a1bd; font-weight: 700; }
+.rank { text-align: center; font-size: 18px; color: #c8d0e2; margin: 0 0 16px; }
+.rank b { color: #f5b942; }

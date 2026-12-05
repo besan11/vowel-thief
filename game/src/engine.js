@@ -1,275 +1,278 @@
-// The rules of Vowel Thief, as pure state: no DOM here, so the game can be
-// driven by the real player, by the keyboard, or by the screenshot scenes.
-// A round shows a word with every vowel stolen. The player puts the vowels
-// back, one slot at a time. A right vowel locks in green and scores; a wrong
-// one flashes red and costs a strike. Three strikes and the thief escapes.
-// Recover all five vowels A E I O U across the game and the Vowel Vault
-// opens: one bonus word, worth 100 points.
-import { VOWELS, VAULT_WORD, WORDS, isVowel } from './words.js';
-import { makeRandom, shuffle, timeSeed } from './random.js';
+// Vowel Thief — pure game rules, written fresh for the fix session.
+// This module knows nothing about the DOM, the keyboard, or the clock:
+// it only takes a game state plus an action and returns the new state.
+// That keeps it importable and testable in plain Node with no browser.
 
-export const ROUNDS_PER_GAME = 10;
-export const MAX_STRIKES = 3;
-export const SECONDS_PER_WORD = 45;
-export const POINTS_PER_VOWEL = 10;
-export const HINT_COST = 15;
-export const VAULT_BONUS = 100;
+// The word bank and the vault word come from the shared words module.
+import { WORDS, VAULT_WORD, VOWELS, isVowel } from './words.js'; // bring in the bank, the vault word and the vowel helpers
+import { dealWords } from './random.js'; // seeded dealing keeps every playthrough reproducible
 
-/** Rank titles for the end screen, by final score. */
-export const RANKS = [
-  { min: 400, title: 'MASTER WORD DETECTIVE' },
-  { min: 300, title: 'SENIOR WORD DETECTIVE' },
-  { min: 200, title: 'WORD DETECTIVE' },
-  { min: 100, title: 'ROOKIE WORD SLEUTH' },
-  { min: 0, title: 'TRAINEE LETTER HUNTER' },
-];
+// Tuning numbers for one round, kept in one place so scoring stays honest.
+export const ROUND_COUNT = 10; // ten words make one full game
+export const STRIKES_ALLOWED = 3; // three wrong vowels end the current word
+export const SECONDS_PER_WORD = 45; // each word gets forty five seconds on the clock
+export const BASE_WORD_POINTS = 100; // points for catching a word at all
+export const STREAK_POINT_STEP = 10; // each point of streak adds this many bonus points
+export const TIME_POINT_STEP = 2; // each second left adds this many bonus points
+export const HINT_POINT_COST = 15; // a hint always costs fifteen points
+export const VAULT_BONUS_POINTS = 100; // catching the vault word adds a flat hundred
 
-/** The slots of a word: one slot per stolen vowel, in word order. */
-export function buildSlots(word) {
-  const slots = [];
-  for (let index = 0; index < word.length; index += 1) {
-    if (isVowel(word[index])) {
-      slots.push({ at: index, letter: word[index], filled: null, wrong: null });
-    }
-  }
-  return slots;
-}
+// Build one slot per letter. Consonants arrive already showing, vowels
+// arrive hidden, and the engine tracks which vowel each slot holds.
+function buildSlots(wordText) {
+  const slots = []; // one slot object per letter, in word order
+  for (const letter of wordText) {
+    const vowelHere = isVowel(letter); // ask the shared helper, never guess by hand
+    slots.push({ letter, hidden: vowelHere, filled: !vowelHere }); // vowels start hidden, consonants start shown
+  } // closes the slot building loop
+  return slots; // hand back the finished row of slots
+} // closes buildSlots
 
-/** A fresh game: ten shuffled words, an empty vault, three strikes to spend. */
-export function createGame(seed) {
-  const gameSeed = seed === undefined ? timeSeed() : seed;
-  const random = makeRandom(gameSeed);
-  const picked = shuffle(WORDS, random).slice(0, ROUNDS_PER_GAME);
-  return {
-    seed: gameSeed,
-    screen: 'title',
-    words: picked,
-    roundIndex: 0,
-    current: null,
-    slots: [],
-    selectedSlot: 0,
-    strikes: 0,
-    score: 0,
-    streak: 0,
-    bestStreak: 0,
-    vault: [],
-    vaultUnlocked: false,
-    vaultPlayed: false,
-    isVaultRound: false,
-    secondsLeft: SECONDS_PER_WORD,
-    hintsUsed: 0,
-    wordsCaught: 0,
-    caughtWords: [],
-    wordsMissed: 0,
-    feedback: { text: 'The thief is on the loose. Pick a word to start.', kind: 'info' },
-    lastGuess: null,
-    result: null,
-  };
-}
+// Open a fresh word inside the game: reset strikes, guesses and clock.
+function openWord(game, entry, isVaultRound) {
+  game.current = { // the word now on the table
+    entry, // the word, clue and category straight from the bank
+    slots: buildSlots(entry.word), // consonants showing, vowels blank
+    guessed: [], // vowels already restored correctly in this word
+    wrong: [], // vowels already tried and missed in this word
+    strikes: 0, // wrong guesses so far in this word
+    secondsLeft: SECONDS_PER_WORD, // a fresh forty five seconds
+    status: 'playing', // playing, caught or missed
+    isVault: isVaultRound, // true only for the bonus vault round
+    hintsUsed: 0, // hints spent on this word
+  }; // closes the fresh current word object
+  return game; // hand the game back with its new word open
+} // closes openWord
 
-/** Deal the current round's word and reset its slots, timer and feedback. */
-export function startRound(game) {
-  const entry = game.isVaultRound ? VAULT_WORD : game.words[game.roundIndex];
-  game.current = entry;
-  game.slots = buildSlots(entry.word);
-  game.selectedSlot = 0;
-  game.secondsLeft = SECONDS_PER_WORD;
-  game.lastGuess = null;
-  game.feedback = {
-    text: game.isVaultRound
-      ? 'VAULT WORD — solve it for +100!'
-      : `Round ${game.roundIndex + 1} of ${ROUNDS_PER_GAME} — put the vowels back.`,
-    kind: 'info',
-  };
-  selectFirstOpenSlot(game);
-}
+// Start a brand new game from a seed. The deck is the first ten words
+// of the seeded shuffle, so seed 1 always deals the same ten words.
+export function makeFreshGame(seedValue) {
+  const deck = dealWords(WORDS, seedValue, ROUND_COUNT); // deal ten words from the shuffled bank
+  const game = { // the whole game in one plain object
+    seed: seedValue, // the seed that dealt this deck, kept for replays
+    deck, // the ten words in play order
+    roundIndex: 0, // which deck word is on the table right now
+    score: 0, // points banked so far
+    streak: 0, // consecutive correct vowel guesses right now
+    bestStreak: 0, // longest streak reached anywhere in this game
+    vaultRecovered: [], // vowels correctly restored at least once
+    vaultUnlocked: false, // true once all five vowels are recovered
+    vaultPending: false, // true while the vault round still waits to be played
+    vaultPlayed: false, // true once the vault round has been played
+    phase: 'ready', // ready, playing, vault or over
+    current: null, // no word open until the first one is dealt
+    caught: [], // words caught, in play order
+    missed: [], // words that got away, in play order
+    played: [], // every word finished, in play order, caught or missed
+  }; // closes the fresh game object
+  return game; // hand back the untouched new game
+} // closes makeFreshGame
 
-/** Start the game from the title screen. */
-export function startGame(game) {
-  game.screen = 'play';
-  game.roundIndex = 0;
-  game.isVaultRound = false;
-  startRound(game);
-}
+// Deal the next word: the next deck word, or the vault word when the
+// vault round is pending, or finish the game when nothing is left.
+export function startNextWord(game) {
+  if (game.roundIndex >= game.deck.length) {
+    if (game.vaultPending && !game.vaultPlayed) {
+      game.vaultPending = false; // the vault round is claimed by this deal
+      game.vaultPlayed = true; // it can only ever be played once
+      game.phase = 'vault'; // the game is now in its bonus round
+      return openWord(game, VAULT_WORD, true); // open TREASURE as the vault word
+    } // closes the vault round branch
+    game.phase = 'over'; // no words left and no vault round waiting
+    game.current = null; // clear the table for the end screen
+    return game; // hand back the finished game
+  } // closes the out of words branch
+  const entry = game.deck[game.roundIndex]; // take the next word off the deck
+  game.roundIndex += 1; // move the deck pointer past it
+  game.phase = 'playing'; // the game is now mid round
+  return openWord(game, entry, false); // open a normal round word
+} // closes startNextWord
 
-/** Point the selection at the first slot that is still empty. */
-export function selectFirstOpenSlot(game) {
-  const open = game.slots.findIndex((slot) => slot.filled === null);
-  game.selectedSlot = open === -1 ? 0 : open;
-}
+// How many vowel slots are still blank in the word on the table.
+function unfilledVowelCount(game) {
+  let remaining = 0; // count the blank vowel slots
+  for (const slot of game.current.slots) {
+    if (slot.hidden && !slot.filled) {
+      remaining += 1; // this vowel still waits to be restored
+    } // closes the blank slot check
+  } // closes the slot counting loop
+  return remaining; // hand back the number of vowels still missing
+} // closes unfilledVowelCount
 
-/** True when every slot of the current word holds its vowel. */
-export function wordComplete(game) {
-  return game.slots.length > 0 && game.slots.every((slot) => slot.filled !== null);
-}
+// Note a recovered vowel in the vault tracker, ignoring repeats.
+function noteVaultRecovery(game, letter) {
+  if (!game.vaultRecovered.includes(letter)) {
+    game.vaultRecovered.push(letter); // first recovery of this vowel counts
+  } // closes the first recovery check
+  if (game.vaultRecovered.length >= VOWELS.length && !game.vaultUnlocked) {
+    game.vaultUnlocked = true; // all five vowels are back in the vault
+    game.vaultPending = true; // the vault round now waits at the end
+  } // closes the all five recovered check
+  return game; // hand the game back with its vault updated
+} // closes noteVaultRecovery
 
-/** True when the vault holds all five vowels. */
-export function vaultComplete(game) {
-  return VOWELS.every((vowel) => game.vault.includes(vowel));
-}
+// Pay out a caught word: base points plus streak and time bonuses,
+// plus the flat vault bonus when the word is the vault word itself.
+function payForCaughtWord(game) {
+  const streakBonus = game.streak * STREAK_POINT_STEP; // longer streaks pay more
+  const timeBonus = game.current.secondsLeft * TIME_POINT_STEP; // faster catches pay more
+  let points = BASE_WORD_POINTS + streakBonus + timeBonus; // add the three parts together
+  if (game.current.isVault) {
+    points += VAULT_BONUS_POINTS; // the vault word carries its own bonus
+  } // closes the vault bonus check
+  game.score += points; // bank the points
+  game.caught.push(game.current.entry.word); // remember the caught word by name
+  game.played.push(game.current.entry.word); // record the finished word in play order
+  game.current.status = 'caught'; // mark the round as caught
+  return points; // report how many points this word paid
+} // closes payForCaughtWord
 
-/** A vowel counts as recovered once, however it was found. */
-export function recoverVowel(game, vowel) {
-  if (!game.vault.includes(vowel)) {
-    game.vault.push(vowel);
-    if (VOWELS.every((item) => game.vault.includes(item)) && !game.vaultUnlocked) {
-      game.vaultUnlocked = true;
-      return true;
-    }
-  }
-  return false;
-}
+// Close a word that got away: no points, streak broken, word recorded.
+function loseCurrentWord(game) {
+  game.missed.push(game.current.entry.word); // remember the lost word by name
+  game.played.push(game.current.entry.word); // record the finished word in play order
+  game.streak = 0; // a lost word breaks the streak
+  game.current.status = 'missed'; // mark the round as missed
+  return game; // hand the game back with the loss recorded
+} // closes loseCurrentWord
 
-/** Guess a vowel into the selected slot. Returns what happened, for feedback. */
-export function guessVowel(game, vowel) {
-  const letter = String(vowel).toUpperCase();
-  if (game.screen !== 'play' || !VOWELS.includes(letter)) return { accepted: false };
-  const slot = game.slots[game.selectedSlot];
-  if (!slot || slot.filled !== null) return { accepted: false };
-  if (slot.letter === letter) {
-    slot.filled = letter;
-    slot.wrong = null;
-    game.streak += 1;
-    game.bestStreak = Math.max(game.bestStreak, game.streak);
-    const gained = POINTS_PER_VOWEL + (game.streak - 1) * 2;
-    game.score += gained;
-    const unlocked = recoverVowel(game, letter);
-    game.lastGuess = { letter, correct: true };
-    if (wordComplete(game)) {
-      const timeBonus = game.secondsLeft;
-      game.score += timeBonus;
-      game.wordsCaught += 1;
-      game.caughtWords.push(game.current.word);
-      game.feedback = {
-        text: unlocked
-          ? `VAULT UNLOCKED! ${game.current.word} caught (+${gained} + ${timeBonus}s bonus).`
-          : `${game.current.word} caught! +${gained} + ${timeBonus}s time bonus.`,
-        kind: 'good',
-      };
-      return { accepted: true, correct: true, wordDone: true, gained, timeBonus, unlocked };
-    }
-    game.feedback = {
-      text: unlocked
-        ? `VAULT UNLOCKED! ${letter} fits — +${gained}. One word left to open the vault.`
-        : `${letter} fits! +${gained}. Streak ${game.streak}.`,
-      kind: 'good',
-    };
-    selectFirstOpenSlot(game);
-    return { accepted: true, correct: true, wordDone: false, gained, unlocked };
-  }
-  slot.wrong = letter;
-  game.strikes += 1;
-  game.streak = 0;
-  game.lastGuess = { letter, correct: false };
-  if (game.strikes >= MAX_STRIKES) {
-    game.feedback = { text: `${letter} does not belong here. Strike ${game.strikes} — the thief escapes!`, kind: 'bad' };
-    endGame(game, 'strikes');
-    return { accepted: true, correct: false, gameOver: true };
-  }
-  game.feedback = { text: `${letter} does not belong here. Strike ${game.strikes} of ${MAX_STRIKES}.`, kind: 'bad' };
-  return { accepted: true, correct: false, gameOver: false };
-}
+// Apply one vowel guess. Returns a small report describing what happened.
+export function guessVowel(game, rawLetter) {
+  const report = { kind: 'ignored', letter: '', points: 0 }; // default report for a guess that changes nothing
+  if (!game.current || game.current.status !== 'playing') {
+    return report; // no open word means the guess has nowhere to go
+  } // closes the no open word guard
+  const letter = String(rawLetter).toUpperCase(); // guesses are case blind
+  report.letter = letter; // record the cleaned letter in the report
+  if (!isVowel(letter)) {
+    return report; // only vowels can be guessed in this game
+  } // closes the not a vowel guard
+  if (game.current.guessed.includes(letter) || game.current.wrong.includes(letter)) {
+    return report; // a repeated guess is ignored, never punished twice
+  } // closes the repeat guess guard
+  const appears = game.current.entry.word.includes(letter); // does the word hold this vowel at all
+  if (appears) {
+    game.current.guessed.push(letter); // remember the good guess
+    for (const slot of game.current.slots) {
+      if (slot.letter === letter) {
+        slot.filled = true; // fill every slot holding this vowel
+      } // closes the matching slot check
+    } // closes the slot filling loop
+    game.streak += 1; // a correct guess extends the streak
+    if (game.streak > game.bestStreak) {
+      game.bestStreak = game.streak; // a new personal best is remembered
+    } // closes the best streak check
+    noteVaultRecovery(game, letter); // a restored vowel counts toward the vault
+    report.kind = 'correct'; // this guess restored at least one vowel
+    if (unfilledVowelCount(game) === 0) {
+      report.points = payForCaughtWord(game); // the last vowel pays the whole word out
+      report.kind = 'caught'; // the word is fully restored
+    } // closes the word completed check
+    return report; // hand back the good news
+  } // closes the correct guess branch
+  game.current.wrong.push(letter); // remember the bad guess
+  game.current.strikes += 1; // a wrong vowel costs one strike
+  game.streak = 0; // a wrong guess breaks the streak
+  report.kind = 'wrong'; // this guess cost a strike
+  if (game.current.strikes >= STRIKES_ALLOWED) {
+    loseCurrentWord(game); // three strikes ends the word with no points
+    report.kind = 'missed'; // the word got away on strikes
+  } // closes the third strike check
+  return report; // hand back the bad news
+} // closes guessVowel
 
-/** Reveal one vowel of the current word, for 15 points. */
+// Spend a hint: reveal the first still hidden vowel slot, for fifteen points.
 export function useHint(game) {
-  if (game.screen !== 'play') return { accepted: false };
-  const open = game.slots.find((slot) => slot.filled === null);
-  if (!open) return { accepted: false };
-  open.filled = open.letter;
-  open.wrong = null;
-  game.score = Math.max(0, game.score - HINT_COST);
-  game.hintsUsed += 1;
-  const unlocked = recoverVowel(game, open.letter);
-  game.feedback = {
-    text: unlocked
-      ? `Hint: ${open.letter} was hiding there (−${HINT_COST}). VAULT UNLOCKED!`
-      : `Hint: ${open.letter} was hiding there (−${HINT_COST}).`,
-    kind: 'info',
-  };
-  if (wordComplete(game)) {
-    game.wordsCaught += 1;
-    game.caughtWords.push(game.current.word);
-    game.score += game.secondsLeft;
-    return { accepted: true, wordDone: true, unlocked };
-  }
-  selectFirstOpenSlot(game);
-  return { accepted: true, wordDone: false, unlocked };
-}
+  const report = { kind: 'ignored', letter: '', points: 0 }; // default report for a hint that changes nothing
+  if (!game.current || game.current.status !== 'playing') {
+    return report; // hints need an open word to work on
+  } // closes the no open word guard
+  let target = null; // the slot the hint will reveal
+  for (const slot of game.current.slots) {
+    if (slot.hidden && !slot.filled && target === null) {
+      target = slot; // take the earliest still hidden vowel slot
+    } // closes the first hidden slot check
+  } // closes the hint target search loop
+  if (target === null) {
+    return report; // every vowel is already showing, so no hint is needed
+  } // closes the nothing to reveal guard
+  target.filled = true; // the hint fills that one slot
+  game.current.hintsUsed += 1; // count the hint against this word
+  game.score = Math.max(0, game.score - HINT_POINT_COST); // hints cost fifteen, never below zero
+  report.letter = target.letter; // report which vowel the hint revealed
+  report.kind = 'hint'; // this action was a hint
+  // Deliberately NOT marking the letter guessed: the hint reveals one
+  // single slot, so other slots holding the same vowel still wait, and
+  // the player must guess that vowel to fill the rest of them.
+  noteVaultRecovery(game, target.letter); // a hinted vowel still counts toward the vault
+  if (unfilledVowelCount(game) === 0) {
+    report.points = payForCaughtWord(game); // the hint finished the word, so it still pays out
+    report.kind = 'caught'; // the word is fully restored
+  } // closes the hint completed the word check
+  return report; // hand back the hint report
+} // closes useHint
 
-/** Move on after a word is caught, or end the game when the words run out. */
-export function advanceAfterWord(game) {
-  if (game.isVaultRound) {
-    game.vaultPlayed = true;
-    game.score += VAULT_BONUS;
-    endGame(game, 'finished');
-    return;
-  }
-  if (game.roundIndex + 1 >= ROUNDS_PER_GAME) {
-    if (game.vaultUnlocked && !game.vaultPlayed) {
-      game.isVaultRound = true;
-      startRound(game);
-      return;
-    }
-    endGame(game, 'finished');
-    return;
-  }
-  game.roundIndex += 1;
-  startRound(game);
-}
+// The clock ran out on the word on the table: it gets away, no points.
+export function expireCurrentWord(game) {
+  if (!game.current || game.current.status !== 'playing') {
+    return game; // nothing open means nothing can expire
+  } // closes the no open word guard
+  return loseCurrentWord(game); // a timeout loses the word exactly like three strikes
+} // closes expireCurrentWord
 
-/** One second of the word timer passes; a timeout costs a strike. */
-export function tickSecond(game) {
-  if (game.screen !== 'play') return { timeout: false };
-  game.secondsLeft -= 1;
-  if (game.secondsLeft > 0) return { timeout: false };
-  game.strikes += 1;
-  game.streak = 0;
-  game.wordsMissed += 1;
-  if (game.strikes >= MAX_STRIKES) {
-    game.feedback = { text: `Time ran out on ${game.current.word}. Strike ${game.strikes} — the thief escapes!`, kind: 'bad' };
-    endGame(game, 'strikes');
-    return { timeout: true, gameOver: true };
-  }
-  game.feedback = { text: `Time ran out on ${game.current.word}. Strike ${game.strikes} of ${MAX_STRIKES}.`, kind: 'bad' };
-  return { timeout: true, gameOver: false };
-}
+// Tick the clock down by one second. Returns true while the word is
+// still alive, false the moment the timer hits zero and the word ends.
+export function tickClock(game) {
+  if (!game.current || game.current.status !== 'playing') {
+    return false; // no open word means the clock has nothing to tick
+  } // closes the no open word guard
+  game.current.secondsLeft -= 1; // one second passes
+  if (game.current.secondsLeft <= 0) {
+    game.current.secondsLeft = 0; // never show a negative clock
+    expireCurrentWord(game); // the word gets away on time
+    return false; // the word is over
+  } // closes the time ran out check
+  return true; // the word lives for another second
+} // closes tickClock
 
-/** Skip the current word after a timeout, keeping the strike it cost. */
-export function skipAfterTimeout(game) {
-  if (game.isVaultRound) {
-    endGame(game, 'finished');
-    return;
-  }
-  if (game.roundIndex + 1 >= ROUNDS_PER_GAME) {
-    if (game.vaultUnlocked && !game.vaultPlayed) {
-      game.isVaultRound = true;
-      startRound(game);
-      return;
-    }
-    endGame(game, 'finished');
-    return;
-  }
-  game.roundIndex += 1;
-  startRound(game);
-}
+// Rank titles for the end screen, from a perfect run down to a first try.
+export function rankTitleFor(caughtCount, totalCount) {
+  if (caughtCount >= totalCount) {
+    return 'MASTER WORD DETECTIVE'; // every word caught, vault included
+  } // closes the perfect game check
+  if (caughtCount >= totalCount - 1) {
+    return 'SENIOR WORD DETECTIVE'; // one word short of perfect
+  } // closes the near perfect check
+  if (caughtCount >= Math.ceil(totalCount * 0.7)) {
+    return 'WORD DETECTIVE'; // most of the words caught
+  } // closes the solid result check
+  if (caughtCount >= Math.ceil(totalCount * 0.4)) {
+    return 'ROOKIE WORD SLEUTH'; // a respectable first haul
+  } // closes the middling result check
+  return 'APPRENTICE THIEF CATCHER'; // the thief got away this time
+} // closes rankTitleFor
 
-/** Close the game and work out the final rank. */
-export function endGame(game, reason) {
-  game.screen = 'end';
-  game.result = {
-    reason,
-    won: reason === 'finished',
-    score: game.score,
-    wordsCaught: game.wordsCaught,
-    wordsMissed: game.wordsMissed,
-    bestStreak: game.bestStreak,
-    vaultUnlocked: game.vaultUnlocked,
-    vaultPlayed: game.vaultPlayed,
-    rank: RANKS.find((rank) => game.score >= rank.min).title,
-  };
-}
-
-/** The rank title for a score. */
-export function rankFor(score) {
-  return RANKS.find((rank) => score >= rank.min).title;
-}
+// Summarise a finished game for the end screen: score, words caught
+// as "caught/total + V" when the vault word was caught, best streak,
+// every word in play order, and the rank title earned.
+export function buildSummary(game) {
+  const totalWords = game.deck.length + (game.vaultPlayed ? 1 : 0); // ten words, plus the vault round if it was played
+  const caughtCount = game.caught.length; // how many words were caught in total
+  const vaultCaught = game.vaultPlayed && game.caught.includes(VAULT_WORD.word); // did the vault word itself get caught
+  const caughtLabel = vaultCaught ? caughtCount - 1 + '/' + game.deck.length + ' + V' : caughtCount + '/' + game.deck.length; // show the vault catch as "+ V"
+  const wordChips = game.played.slice(); // every word in the order it was played
+  if (game.vaultPlayed && !wordChips.includes(VAULT_WORD.word)) {
+    wordChips.push(VAULT_WORD.word); // the vault word belongs on the board even if it got away
+  } // closes the vault word chip check
+  const summary = { // the end screen numbers in one plain object
+    score: game.score, // final points
+    caughtCount, // words caught, vault included
+    totalWords, // words played, vault included
+    caughtLabel, // the "10/10 + V" style label
+    bestStreak: game.bestStreak, // longest streak of the game
+    words: wordChips, // every word as a chip label
+    title: rankTitleFor(caughtCount, totalWords), // the rank title earned
+    vaultUnlocked: game.vaultUnlocked, // whether the vault ever opened
+  }; // closes the summary object
+  return summary; // hand back the finished summary
+} // closes buildSummary

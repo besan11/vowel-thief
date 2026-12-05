@@ -1,535 +1,583 @@
-/* Vowel Thief — visual design, written fresh for the fix session. */
-/* Dark detective board, big readable tiles, green for restored vowels, */
-/* red for wrong guesses, amber for the round on the table. Every screen */
-/* stays readable at a glance, even shrunk to a small thumbnail. */
+/* Vowel Thief: detective-board styles, dark navy with gold and green accents. */
 
-@font-face {
-  font-family: 'DejaVu Sans';
-  src: url('fonts/DejaVuSans.ttf') format('truetype');
+@font-face { /* the regular DejaVu face, bundled with the game */
+  font-family: "DejaVu Sans";
+  font-style: normal;
   font-weight: 400;
-  font-style: normal;
   font-display: swap;
-} /* closes the regular DejaVu face */
+  src: url("fonts/DejaVuSans.ttf") format("truetype");
+} /* end of the regular DejaVu face */
 
-@font-face {
-  font-family: 'DejaVu Sans';
-  src: url('fonts/DejaVuSans-Bold.ttf') format('truetype');
+@font-face { /* the bold DejaVu face, bundled with the game */
+  font-family: "DejaVu Sans";
+  font-style: normal;
   font-weight: 700;
-  font-style: normal;
   font-display: swap;
-} /* closes the bold DejaVu face */
+  src: url("fonts/DejaVuSans-Bold.ttf") format("truetype");
+} /* end of the bold DejaVu face */
 
-* {
+* { /* a predictable box model for every element */
   box-sizing: border-box;
+} /* end of the universal box rule */
+
+html { /* the page canvas, dark navy fading to near-black */
+  background: #070c16;
+} /* end of the html background */
+
+body { /* the detective board: deep blue, glowing faintly from the top */
   margin: 0;
-  padding: 0;
-} /* closes the universal reset */
-
-body {
-  background: #0d1420;
-  background-image: radial-gradient(circle at 50% 0%, #1b2b45 0%, #0d1420 60%);
-  color: #eef2f8;
-  font-family: 'DejaVu Sans', Verdana, sans-serif;
   min-height: 100vh;
-} /* closes the page body */
+  font-family: "DejaVu Sans", "Segoe UI", sans-serif;
+  color: #e6ecf5;
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, #1b2947 0%, #0d1526 55%, #070c16 100%);
+} /* end of the body board */
 
-.app-root {
+.app-root { /* the centered column every screen renders into */
+  width: 100%;
   max-width: 860px;
   margin: 0 auto;
-  padding: 14px 20px 24px;
-} /* closes the app root container */
+  padding: 10px 20px 16px;
+} /* end of the app root */
 
-.screen {
+.screen { /* one screen at a time: a vertical stack, centered */
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+} /* end of the screen stack */
+
+.hero { /* the title block at the top of the start and end screens */
   text-align: center;
-} /* closes the shared screen layout */
+  margin-bottom: 2px;
+} /* end of the hero block */
 
-.hero {
-  margin-top: 0;
-} /* closes the hero header block */
-
-.game-title {
-  font-size: 42px;
+.game-title { /* the big gold masthead, wide-spaced and bold */
+  margin: 0;
+  font-size: 48px;
   font-weight: 700;
-  letter-spacing: 4px;
-  color: #ffd166;
-  text-shadow: 0 3px 0 #7a4d00, 0 8px 24px rgba(0, 0, 0, 0.6);
-} /* closes the big game title */
+  letter-spacing: 6px;
+  line-height: 1.05;
+  color: #f6c945;
+  text-shadow: 0 3px 0 #8a6410, 0 6px 22px rgba(0, 0, 0, 0.55);
+} /* end of the game title */
 
-.tagline {
-  margin-top: 4px;
+.tagline { /* the one-line pitch under the masthead */
+  margin: 4px 0 0;
   font-size: 17px;
-  color: #b9c7dd;
-} /* closes the tagline under the title */
+  color: #b9c6dc;
+} /* end of the tagline */
 
-.panel {
+.panel { /* a frosted navy card for each block of content */
   width: 100%;
-  background: #16233a;
-  border: 1px solid #2c4266;
+  padding: 11px 20px 12px;
+  border: 1px solid #2e3f63;
   border-radius: 14px;
-  padding: 12px 18px;
-  text-align: left;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-} /* closes the shared panel card */
+  background: linear-gradient(180deg, #1d2a47 0%, #182439 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+} /* end of the panel card */
 
-.panel h2 {
-  font-size: 18px;
-  color: #ffd166;
-  margin-bottom: 4px;
-} /* closes the panel headings */
-
-.example-label {
-  font-size: 14px;
-  color: #b9c7dd;
-  margin: 4px 0 4px;
-} /* closes the example captions */
-
-.howto-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 15px;
-  line-height: 1.4;
-} /* closes the how to play list */
-
-.howto-list li::before {
-  content: '\25B8  ';
-  color: #ffd166;
-} /* closes the how to play bullets */
-
-.controls-line {
-  margin-top: 12px;
-  font-size: 14px;
-  color: #8fa3c0;
-} /* closes the controls footnote */
-
-.vault-count {
+.panel h2 { /* gold section headings inside panels */
+  margin: 0 0 6px;
   font-size: 20px;
   font-weight: 700;
-  color: #7ee2a8;
-  margin-bottom: 8px;
-} /* closes the vault progress count */
+  color: #f2c14e;
+} /* end of the panel headings */
 
-.vault-tiles {
+.example-panel { /* the worked-example panel on the start screen */
+  text-align: left;
+} /* end of the example panel */
+
+.example-label { /* the small lead-in lines around the example slots */
+  margin: 5px 0 6px;
+  font-size: 15px;
+  color: #c3cfe3;
+} /* end of the example labels */
+
+.slots { /* a row of letter tiles, centered with a small gap */
   display: flex;
-  gap: 10px;
-  justify-content: center;
   flex-wrap: wrap;
-} /* closes the vault tile row */
+  justify-content: center;
+  gap: 8px;
+  margin: 1px 0 4px;
+} /* end of the slots row */
 
-.vault-tile {
-  min-width: 60px;
-  padding: 7px 8px;
+.slot { /* one letter tile: a sturdy dark square with a bold letter */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 56px;
+  border: 2px solid #4a5f88;
   border-radius: 10px;
+  background: #2c3d5e;
+  font-size: 28px;
+  font-weight: 700;
+  color: #ffffff;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+} /* end of the letter tile */
+
+.slot-consonant { /* a revealed consonant: the plain dark tile */
+  background: #2c3d5e;
+  border-color: #4a5f88;
+} /* end of the consonant tile */
+
+.slot-empty { /* a stolen vowel: dashed outline with a grey question mark */
+  border-style: dashed;
+  border-color: #5a6f96;
+  background: #22304c;
+  color: #7e90b0;
+} /* end of the empty tile */
+
+.slot-filled { /* a recovered vowel: bright green, clearly caught */
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #23a657 0%, #1c8a46 100%);
+  color: #ffffff;
+} /* end of the filled tile */
+
+.slot-wrong { /* a wrong guess flashing on a tile: red instead of green */
+  border-color: #ff6b6b;
+  background: linear-gradient(180deg, #c93a3a 0%, #a92e2e 100%);
+  color: #ffffff;
+} /* end of the wrong tile */
+
+.clue { /* the clue bar: a soft inset strip with the hint text */
+  margin: 6px 0 0;
+  padding: 7px 16px;
+  border: 1px solid #31456e;
+  border-radius: 10px;
+  background: #1a2742;
+  font-size: 16px;
+  text-align: center;
+  color: #dbe4f0;
+} /* end of the clue bar */
+
+.howto-panel { /* the how-to-play panel on the start screen */
+  text-align: left;
+} /* end of the how-to panel */
+
+.howto-list { /* the rules: plain list, gold markers added by hand */
+  margin: 0;
+  padding: 0;
+  list-style: none;
+} /* end of the how-to list */
+
+.howto-list li { /* one rule line with a gold arrow marker */
+  position: relative;
+  margin: 0 0 3px;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.3;
+  color: #ccd8ea;
+} /* end of a how-to line */
+
+.howto-list li::before { /* the small gold arrow before each rule */
+  content: "\25B8";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #f6c945;
+} /* end of the how-to marker */
+
+.controls-line { /* the keyboard-controls footnote under the rules */
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #8fa1bd;
+} /* end of the controls line */
+
+.vault-panel { /* the vault panel: shows which vowels are recovered */
+  text-align: center;
+} /* end of the vault panel */
+
+.vault-count { /* the big green vault tally, "Vault 0/5" */
+  margin: 0 0 8px;
   font-size: 19px;
   font-weight: 700;
-  text-align: center;
-} /* closes the single vault tile */
+  color: #4ade80;
+} /* end of the vault count */
 
-.vault-open {
-  background: #1d5c38;
-  border: 2px solid #37c978;
-  color: #c9f5da;
-} /* closes the recovered vault tile */
+.vault-tiles { /* the five vowel tiles with their little locks */
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+} /* end of the vault tiles row */
 
-.vault-locked {
-  background: #232f45;
-  border: 2px solid #44587a;
-  color: #8fa3c0;
-} /* closes the locked vault tile */
+.vault-tile { /* one vault tile: dark square, letter plus lock */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 52px;
+  height: 42px;
+  padding: 0 10px;
+  border: 2px solid #4a5f88;
+  border-radius: 10px;
+  background: #2c3d5e;
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+} /* end of a vault tile */
 
-.vault-note {
-  margin-top: 7px;
+.vault-locked { /* a still-locked vowel: dimmed tile, lock shown */
+  opacity: 0.92;
+} /* end of a locked vault tile */
+
+.vault-unlocked { /* a recovered vowel: green tile, lock opened */
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #23a657 0%, #1c8a46 100%);
+} /* end of an unlocked vault tile */
+
+.vault-note { /* the small line under the vault tiles */
+  margin: 8px 0 0;
   font-size: 14px;
-  color: #8fa3c0;
-  text-align: center;
-} /* closes the vault footnote */
+  color: #9fb0cc;
+} /* end of the vault note */
 
-.big-btn {
-  margin-top: 2px;
-  padding: 11px 34px;
+.big-btn { /* the main gold button: Start the hunt, Play again */
+  margin-top: 4px;
+  padding: 10px 32px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffd968 0%, #f0b92a 100%);
+  box-shadow: 0 4px 0 #a97f14, 0 10px 24px rgba(0, 0, 0, 0.4);
   font-family: inherit;
   font-size: 20px;
   font-weight: 700;
-  letter-spacing: 1px;
-  color: #1a1200;
-  background: #ffd166;
-  border: none;
-  border-radius: 12px;
+  color: #20180a;
   cursor: pointer;
-  box-shadow: 0 5px 0 #a67c1a, 0 10px 24px rgba(0, 0, 0, 0.45);
-} /* closes the big start button */
+} /* end of the big gold button */
 
-.big-btn:hover {
-  background: #ffda85;
-} /* closes the big button hover state */
+.big-btn:hover { /* the gold button lifts a touch on hover */
+  filter: brightness(1.06);
+} /* end of the big button hover */
 
-.big-btn:active {
+.big-btn:active { /* the gold button presses down when clicked */
   transform: translateY(3px);
-  box-shadow: 0 2px 0 #a67c1a, 0 6px 14px rgba(0, 0, 0, 0.45);
-} /* closes the big button pressed state */
+  box-shadow: 0 1px 0 #a97f14, 0 6px 16px rgba(0, 0, 0, 0.4);
+} /* end of the big button press */
 
-.start-hint {
+.start-hint { /* the quiet "or press Enter" line under the button */
+  margin: 2px 0 0;
   font-size: 14px;
-  color: #8fa3c0;
-} /* closes the press Enter hint */
+  color: #8fa1bd;
+} /* end of the start hint */
 
-.hud {
+.noscript-note { /* the message shown when JavaScript is off */
+  text-align: center;
+  color: #ffb4b4;
+} /* end of the no-script note */
+
+/* ---- play screen ---- */
+
+.screen-play { /* the play screen keeps its blocks tight and centered */
+  gap: 12px;
+} /* end of the play screen */
+
+.hud { /* the four stat cards across the top of the play screen */
+  display: flex;
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-} /* closes the HUD grid */
+  gap: 12px;
+} /* end of the HUD row */
 
-.hud-item {
-  background: #16233a;
-  border: 1px solid #2c4266;
-  border-radius: 12px;
-  padding: 10px 6px;
+.hud-item { /* one stat card: label above a big value */
+  flex: 1;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
-} /* closes the single HUD cell */
+  padding: 10px 8px 12px;
+  border: 1px solid #2e3f63;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1d2a47 0%, #182439 100%);
+} /* end of a HUD card */
 
-.hud-label {
-  font-size: 12px;
+.hud-label { /* the small caps label on a HUD card */
+  font-size: 11px;
+  font-weight: 700;
   letter-spacing: 2px;
   text-transform: uppercase;
-  color: #8fa3c0;
-} /* closes the HUD cell label */
+  color: #8fa1bd;
+} /* end of a HUD label */
 
-.hud-value {
-  font-size: 26px;
+.hud-value { /* the big white number on a HUD card */
+  font-size: 28px;
   font-weight: 700;
   color: #ffffff;
-} /* closes the HUD cell value */
+} /* end of a HUD value */
 
-.round-dots {
+.timer-low { /* the timer value turns red when time runs short */
+  color: #ff7a7a;
+} /* end of the low-timer value */
+
+.round-dots { /* the ten round dots: five done, one now, rest waiting */
   display: flex;
-  gap: 8px;
-  align-items: center;
   justify-content: center;
-} /* closes the round dots row */
+  gap: 8px;
+  margin-top: 2px;
+} /* end of the round dots */
 
-.dot {
-  width: 16px;
-  height: 16px;
+.dot { /* one round dot: a small dark circle by default */
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
-  display: inline-block;
-} /* closes the single round dot */
+  background: #2a3a57;
+  border: 1px solid #3d5178;
+} /* end of a round dot */
 
-.dot-todo {
-  background: #2c4266;
-} /* closes the future round dot */
+.dot-done { /* a finished round: solid green dot */
+  background: #2fae5f;
+  border-color: #4ade80;
+} /* end of a done dot */
 
-.dot-done {
-  background: #37c978;
-} /* closes the finished round dot */
+.dot-now { /* the round being played: glowing gold dot */
+  background: #f6c945;
+  border-color: #ffd968;
+  box-shadow: 0 0 10px rgba(246, 201, 69, 0.7);
+} /* end of the current dot */
 
-.dot-now {
-  background: #ffd166;
-  box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.35);
-} /* closes the current round dot */
+.dot-todo { /* a round still to come: the plain dark dot */
+  background: #2a3a57;
+  border-color: #3d5178;
+} /* end of a waiting dot */
 
-.dot-vault {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: #7b5cff;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 24px;
-  text-align: center;
-} /* closes the vault round marker */
-
-.round-label {
+.round-label { /* "Word 6 of 10" in gold under the dots */
+  margin: 0;
   font-size: 17px;
   font-weight: 700;
-  color: #ffd166;
-} /* closes the round name line */
+  color: #f6c945;
+} /* end of the round label */
 
-.strikes-row {
+.strikes-row { /* the strikes line: label plus three pip circles */
   display: flex;
-  gap: 12px;
   align-items: center;
-  justify-content: center;
-} /* closes the strikes row */
+  gap: 12px;
+} /* end of the strikes row */
 
-.strikes-label {
+.strikes-label { /* "Strikes 2 of 3" in plain light text */
   font-size: 16px;
-  color: #eef2f8;
-} /* closes the strikes text */
+  color: #dbe4f0;
+} /* end of the strikes label */
 
-.strike-pips {
+.strike-pips { /* the three strike pips grouped together */
   display: flex;
   gap: 6px;
-} /* closes the strike pips row */
+} /* end of the strike pips */
 
-.strike-pip {
+.strike-pip { /* one strike pip: a small circle with an x inside */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  font-size: 18px;
-  line-height: 26px;
-  text-align: center;
-} /* closes the single strike pip */
+  border: 2px solid #4a5f88;
+  background: #22304c;
+  font-size: 15px;
+  font-weight: 700;
+  color: #7e90b0;
+} /* end of a strike pip */
 
-.strike-spent {
-  background: #a83232;
+.strike-spent { /* a spent strike: filled red with a white x */
+  border-color: #ff6b6b;
+  background: #c93a3a;
   color: #ffffff;
-} /* closes the spent strike pip */
+} /* end of a spent strike pip */
 
-.strike-left {
-  background: #232f45;
-  color: #5b6f8f;
-} /* closes the spare strike pip */
+.strike-left { /* a strike still available: the plain dark pip */
+  border-color: #4a5f88;
+  background: #22304c;
+  color: #7e90b0;
+} /* end of an available strike pip */
 
-.clue {
-  font-size: 18px;
-  line-height: 1.35;
-  color: #eef2f8;
-  background: #16233a;
-  border: 1px solid #2c4266;
-  border-radius: 12px;
-  padding: 10px 14px;
+.clue-play { /* the clue bar on the play screen, full width */
   width: 100%;
-} /* closes the clue box */
+} /* end of the play clue bar */
 
-.clue-play {
-  font-size: 21px;
-} /* closes the play screen clue size */
-
-.category-line {
-  font-size: 14px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #8fa3c0;
-} /* closes the category line */
-
-.slots {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin: 2px 0;
-} /* closes the word slots row */
-
-.slot {
-  width: 46px;
-  height: 54px;
-  border-radius: 10px;
-  font-size: 30px;
+.category-line { /* "CATEGORY: NATURE" in small spaced caps */
+  margin: 0;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 54px;
-  text-align: center;
-} /* closes the single letter slot */
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #8fa1bd;
+} /* end of the category line */
 
-.slot-consonant {
-  background: #232f45;
-  border: 2px solid #44587a;
-  color: #eef2f8;
-} /* closes the consonant slot */
+.slots-shake { /* the slots row shakes sideways after a wrong guess */
+  animation: slot-shake 0.45s ease-in-out;
+} /* end of the shaking slots */
 
-.slot-filled {
-  background: #1d5c38;
-  border: 2px solid #37c978;
-  color: #c9f5da;
-} /* closes the restored vowel slot */
+@keyframes slot-shake { /* the sideways shake for a wrong guess */
+  0% { transform: translateX(0); } /* shake start, centered */
+  20% { transform: translateX(-9px); } /* shake left */
+  40% { transform: translateX(8px); } /* shake right */
+  60% { transform: translateX(-5px); } /* shake left, smaller */
+  80% { transform: translateX(4px); } /* shake right, smaller */
+  100% { transform: translateX(0); } /* shake end, centered again */
+} /* end of the shake keyframes */
 
-.slot-empty {
-  background: #101827;
-  border: 2px dashed #5b6f8f;
-  color: #5b6f8f;
-} /* closes the empty vowel slot */
-
-.slots-shake {
-  animation: thief-shake 0.45s ease-in-out;
-} /* closes the shake on wrong guess */
-
-@keyframes thief-shake {
-  0% { transform: translateX(0); }
-  20% { transform: translateX(-9px); }
-  40% { transform: translateX(9px); }
-  60% { transform: translateX(-6px); }
-  80% { transform: translateX(6px); }
-  100% { transform: translateX(0); }
-} /* closes the shake keyframes */
-
-.feedback {
-  min-height: 26px;
+.feedback { /* the one-line result under the slots, bold and centered */
+  margin: 0;
+  min-height: 24px;
   font-size: 18px;
   font-weight: 700;
-} /* closes the feedback line */
+  text-align: center;
+} /* end of the feedback line */
 
-.feedback-good {
-  color: #7ee2a8;
-} /* closes the good feedback colour */
-
-.feedback-bad {
+.feedback-bad { /* a wrong guess: red feedback text */
   color: #ff7a7a;
-} /* closes the bad feedback colour */
+} /* end of the bad feedback */
 
-.vowel-row {
+.feedback-good { /* a right guess: green feedback text */
+  color: #4ade80;
+} /* end of the good feedback */
+
+.vowel-row { /* the five vowel buttons in a row */
   display: flex;
-  gap: 10px;
   justify-content: center;
-  flex-wrap: wrap;
-} /* closes the vowel button row */
+  gap: 12px;
+} /* end of the vowel row */
 
-.vowel-btn {
+.vowel-btn { /* one vowel button: a large dark square with a bold letter */
   width: 64px;
   height: 64px;
+  border: 2px solid #4a5f88;
   border-radius: 12px;
+  background: #2c3d5e;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
   font-family: inherit;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
-  color: #eef2f8;
-  background: #1d2f4d;
-  border: 2px solid #44587a;
-  cursor: pointer;
-} /* closes the vowel button */
-
-.vowel-btn:hover {
-  border-color: #ffd166;
-} /* closes the vowel button hover state */
-
-.vowel-right {
-  background: #1d5c38;
-  border-color: #37c978;
-  color: #c9f5da;
-} /* closes the correctly guessed vowel button */
-
-.vowel-wrong {
-  background: #a83232;
-  border-color: #ff7a7a;
   color: #ffffff;
-} /* closes the wrongly guessed vowel button */
+  cursor: pointer;
+} /* end of a vowel button */
 
-.hint-btn {
+.vowel-btn:hover { /* a vowel button brightens a touch on hover */
+  background: #35496e;
+} /* end of the vowel button hover */
+
+.vowel-right { /* a vowel that was right: green button */
+  border-color: #4ade80;
+  background: linear-gradient(180deg, #23a657 0%, #1c8a46 100%);
+} /* end of a right vowel button */
+
+.vowel-wrong { /* a vowel that was wrong: red button */
+  border-color: #ff6b6b;
+  background: linear-gradient(180deg, #c93a3a 0%, #a92e2e 100%);
+} /* end of a wrong vowel button */
+
+.hint-btn { /* the hint button: gold outline, gold text, no fill */
   padding: 12px 24px;
+  border: 2px solid #f6c945;
+  border-radius: 10px;
+  background: transparent;
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;
-  color: #ffd166;
-  background: transparent;
-  border: 2px solid #ffd166;
-  border-radius: 10px;
+  color: #f6c945;
   cursor: pointer;
-} /* closes the hint button */
+} /* end of the hint button */
 
-.hint-btn:hover {
-  background: rgba(255, 209, 102, 0.12);
-} /* closes the hint button hover state */
+.hint-btn:hover { /* the hint button fills faintly gold on hover */
+  background: rgba(246, 201, 69, 0.12);
+} /* end of the hint button hover */
 
-.final-score {
+/* ---- end screen ---- */
+
+.screen-end { /* the end screen keeps its blocks tight and centered */
+  gap: 10px;
+} /* end of the end screen */
+
+.final-score { /* the final score block: label above the huge number */
   display: flex;
   flex-direction: column;
-  gap: 2px;
-} /* closes the final score block */
+  align-items: center;
+  gap: 0;
+} /* end of the final score block */
 
-.final-label {
-  font-size: 15px;
-  letter-spacing: 3px;
+.final-label { /* "FINAL SCORE" in small spaced caps */
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 4px;
   text-transform: uppercase;
-  color: #8fa3c0;
-} /* closes the final score label */
+  color: #8fa1bd;
+} /* end of the final score label */
 
-.final-number {
-  font-size: 72px;
+.final-number { /* the huge gold final score */
+  font-size: 76px;
   font-weight: 700;
-  line-height: 1;
-  color: #ffd166;
-} /* closes the final score number */
+  line-height: 1.05;
+  color: #f6c945;
+  text-shadow: 0 3px 0 #8a6410, 0 8px 26px rgba(0, 0, 0, 0.55);
+} /* end of the final number */
 
-.caught-line {
-  font-size: 24px;
+.caught-line { /* "Words caught: 10/10 + V" in bold white */
+  margin: 0;
+  font-size: 21px;
   font-weight: 700;
-  color: #eef2f8;
-} /* closes the words caught line */
+  color: #ffffff;
+} /* end of the caught line */
 
-.streak-line {
-  font-size: 19px;
-  color: #b9c7dd;
-} /* closes the best streak line */
+.streak-line { /* "Best streak: x22" in muted light text */
+  margin: 0;
+  font-size: 16px;
+  color: #b9c6dc;
+} /* end of the streak line */
 
-.rank-title {
+.rank-title { /* the rank title in big spaced green caps */
+  margin: 2px 0 4px;
   font-size: 30px;
   font-weight: 700;
-  letter-spacing: 2px;
-  color: #7ee2a8;
-} /* closes the rank title */
-
-.chips-panel {
+  letter-spacing: 3px;
   text-align: center;
-} /* closes the word chips panel */
+  color: #4ade80;
+} /* end of the rank title */
 
-.chips {
+.chips-panel { /* the panel holding every word caught this game */
+  text-align: center;
+} /* end of the chips panel */
+
+.chips { /* the word chips, wrapped and centered */
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
   justify-content: center;
-} /* closes the chips wrap */
+  gap: 8px;
+} /* end of the chips row */
 
-.word-chip {
-  padding: 8px 14px;
+.word-chip { /* one caught word: a dark pill with a bold white word */
+  display: inline-block;
+  padding: 8px 16px;
+  border: 1px solid #4a5f88;
   border-radius: 999px;
-  background: #1d2f4d;
-  border: 1px solid #44587a;
-  font-size: 16px;
+  background: #22304c;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1px;
-  color: #eef2f8;
-} /* closes the single word chip */
+  color: #ffffff;
+} /* end of a word chip */
 
-.reveal-word {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  color: #eef2f8;
-} /* closes the reveal word line */
+/* ---- small screens ---- */
 
-.reveal-points {
-  font-size: 22px;
-  font-weight: 700;
-  color: #7ee2a8;
-} /* closes the reveal points line */
-
-.reveal-score {
-  font-size: 18px;
-  color: #b9c7dd;
-} /* closes the reveal score line */
-
-.noscript-note {
-  text-align: center;
-  padding: 24px;
-  font-size: 18px;
-} /* closes the no script note */
-
-@media (max-width: 640px) {
-  .game-title {
+@media (max-width: 640px) { /* narrower phones and thumbnails get smaller tiles */
+  .game-title { /* the masthead shrinks so it still fits one line */
     font-size: 40px;
-    letter-spacing: 2px;
-  } /* closes the small screen title */
-  .slot {
-    width: 44px;
-    height: 56px;
-    font-size: 28px;
-    line-height: 56px;
-  } /* closes the small screen slot */
-  .vowel-btn {
-    width: 54px;
-    height: 54px;
+    letter-spacing: 3px;
+  } /* end of the small masthead */
+  .slot { /* letter tiles shrink a little on narrow screens */
+    width: 42px;
+    height: 50px;
     font-size: 24px;
-  } /* closes the small screen vowel button */
-  .final-number {
-    font-size: 56px;
-  } /* closes the small screen final number */
-  .hud-value {
-    font-size: 21px;
-  } /* closes the small screen HUD value */
-} /* closes the small screen rules */
+  } /* end of the small letter tile */
+  .vowel-btn { /* vowel buttons shrink a little on narrow screens */
+    width: 52px;
+    height: 52px;
+    font-size: 23px;
+  } /* end of the small vowel button */
+  .final-number { /* the final score shrinks a little on narrow screens */
+    font-size: 58px;
+  } /* end of the small final number */
+  .rank-title { /* the rank title shrinks a little on narrow screens */
+    font-size: 22px;
+  } /* end of the small rank title */
+  .hud-value { /* HUD numbers shrink a little on narrow screens */
+    font-size: 22px;
+  } /* end of the small HUD value */
+} /* end of the narrow-screen rules */

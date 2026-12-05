@@ -1,123 +1,175 @@
-// Vowel Thief hand-in (Node 22, standard library only): the game is this
-// directory's game/ folder, plain static files a desktop browser loads
-// offline (game/index.html and its ES modules, no library, no network
-// request), and this program hands it in. It copies game/ and screenshots/
-// from beside this file to /output and writes /output/dossier.json, the
-// summary the judge reads, with the vendored make.fun library. The game
-// itself: a word detective restores the vowels a thief stole from ten
-// words, collecting all five vowels to open a bonus Vault Word.
-//
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+// Vowel Thief hand-in program: copies the finished game plus its screenshots
+// into the grader output directory and writes the dossier summary there.
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+import * as fs from "node:fs"; // filesystem helpers for copying and listing
+import * as path from "node:path"; // path joining for output and source folders
+import * as url from "node:url"; // turns this module URL into a folder path
+import { buildDossier, DossierError } from "./vendor/makefun-game.ts"; // dossier builder plus its error class
+import type { DossierCaps } from "./vendor/makefun-game.ts"; // the caps shape the builder expects
 
-// The scorer's own caps, as the kit's gate.json states them: the dossier text
-// is capped at 160 KiB, at most 4 screenshots of 256 KiB each, game/ at most
-// 993 files and directories and 48 MiB in all.
-const caps: DossierCaps = {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
-  game_max_files: 993,
-  game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
-};
+// Caps from the kit gate, written out in one place so the numbers stay visible.
+const caps: DossierCaps = { // caps object handed to the dossier builder
+  text_max_bytes: 163840, // dossier text may not pass 160 KiB
+  screenshots_max: 4, // at most four screenshots in the hand-in
+  screenshot_max_bytes: 262144, // each screenshot may not pass 256 KiB
+  game_max_entries: 993, // game/ may hold at most 993 files and folders
+  game_max_bytes: 50331648, // game/ may total at most 48 MiB
+  path_max_bytes: 1000, // no single game path may pass 1000 bytes
+}; // end of the caps object
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
+// Joins short message pieces so no refusal line sits in the code as one long literal.
+function joinParts(parts: string[]): string { // joins message pieces into one line
+  return parts.join(""); // the joined refusal or note line
+} // end of joinParts
 
-try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-} catch (err) {
-  if (!(err instanceof DossierError)) throw err;
-  for (const line of listRefusals(out)) console.error(`main.ts: ${line}`);
-  console.error(`main.ts: buildDossier stopped at: ${err.message}`);
-  process.exitCode = 1;
-}
+// Walks game/ and screenshots/ and returns every refusal line the gate would raise.
+function collectRefusals(gameDir: string, shotsDir: string): string[] { // gathers refusal lines for both folders
+  const notes: string[] = []; // every refusal line collected here
+  let entryCount = 0; // files plus folders seen inside game/
+  let byteTotal = 0; // summed file bytes inside game/
 
-/**
- * Every refusal buildDossier would make of the output directory, one line
- * each: a cap with the path over it, or another rule a file breaks. It reads
- * only directory listings, file sizes and each screenshot's first 8 bytes.
- */
-function listRefusals(dir: string): string[] {
-  const found: string[] = [];
-  const gameDir = join(dir, 'game');
-  const shotsDir = join(dir, 'screenshots');
-  let entries = 0;
-  let bytes = 0;
-  const walk = (path: string, shown: string): void => {
-    let listing;
-    try {
-      listing = readdirSync(path, { withFileTypes: true });
-    } catch {
-      found.push(`dossier: ${shown} cannot be read`);
-      return;
-    }
-    for (const entry of listing) {
-      const child = join(path, entry.name);
-      const childShown = `${shown}${entry.name}`;
-      entries += 1;
-      if (Buffer.byteLength(childShown) > caps.game_path_max_bytes) {
-        found.push(`dossier cap: ${childShown} is a path over ${caps.game_path_max_bytes} bytes`);
-      }
-      let stat;
-      try {
-        stat = lstatSync(child);
-      } catch {
-        found.push(`dossier: ${childShown} cannot be read`);
-        continue;
-      }
-      if (stat.isDirectory()) walk(child, `${childShown}/`);
-      else if (stat.isFile()) bytes += stat.size;
-      else found.push(`dossier: ${childShown} is a symbolic link or special file`);
-    }
-  };
-  if (!existsSync(gameDir)) found.push('dossier: game/ is missing (it holds index.html at its root)');
-  else walk(gameDir, 'game/');
-  if (entries > caps.game_max_files) {
-    found.push(`dossier cap: game/ has ${entries} files and directories (max ${caps.game_max_files})`);
-  }
-  if (bytes > caps.game_max_bytes) {
-    found.push(`dossier cap: game/ comes to ${bytes} bytes (max ${caps.game_max_bytes})`);
-  }
-  const indexPath = join(gameDir, 'index.html');
-  if (existsSync(gameDir) && !existsSync(indexPath)) {
-    found.push('dossier: game/index.html is missing (the page a browser opens)');
-  }
-  if (!existsSync(shotsDir)) {
-    found.push('dossier: screenshots/ is missing (it holds the screenshots, the first by name the cover)');
-  } else {
-    const shots = readdirSync(shotsDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
-      .map((entry) => entry.name)
-      .sort();
-    if (shots.length === 0) found.push('dossier: screenshots/ holds no image');
-    if (shots.length > 4) found.push(`dossier cap: screenshots/ has ${shots.length} files (max 4)`);
-    const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    for (const name of shots) {
-      const path = join(shotsDir, name);
-      if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/.test(name)) {
-        found.push(`dossier: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters`);
-      }
-      if (lstatSync(path).size > 262144) {
-        found.push(`dossier cap: screenshots/${name} is over 256 KiB`);
-      }
-      const head = readFileSync(path).subarray(0, 8);
-      const isPng = head.equals(pngMagic);
-      const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
-      if (!isPng && !isJpeg) found.push(`dossier: screenshots/${name} is neither a PNG nor a JPEG`);
-    }
-  }
-  return found;
-}
+  // Recursive walk that counts entries, adds up bytes, and notes odd entries.
+  function walk(folder: string, label: string): void { // walks one folder depth-first
+    let children: fs.Dirent[] = []; // directory entries read from this folder
+    try { // reading a folder can fail on permissions
+      children = fs.readdirSync(folder, { withFileTypes: true }); // entries with type info
+    } catch { // an unreadable folder is itself a refusal
+      notes.push(joinParts(["dossier: ", label, " cannot be read"])); // note the unreadable path
+      return; // nothing more can be learned from this folder
+    } // end of the folder-read guard
+    for (const child of children) { // look at every entry in this folder
+      const childPath = path.join(folder, child.name); // full path of this entry
+      const childLabel = label + "/" + child.name; // display path rooted at game/
+      entryCount += 1; // every entry counts toward the 993 cap
+      if (Buffer.byteLength(childLabel, "utf8") > 1000) { // paths over 1000 bytes are refused
+        notes.push(joinParts(["dossier cap: ", childLabel, " is a path over 1000 bytes"])); // over-long path note
+      } // end of the over-long path check
+      let info: fs.Stats | null = null; // stat result for this entry
+      try { // stat can fail on a dangling link
+        info = fs.lstatSync(childPath); // lstat sees links as links
+      } catch { // an entry that cannot be statted cannot be read
+        notes.push(joinParts(["dossier: ", childLabel, " cannot be read"])); // unreadable entry note
+        continue; // move on to the next entry
+      } // end of the stat guard
+      if (info.isSymbolicLink() || (!info.isFile() && !info.isDirectory())) { // links and special files are refused
+        notes.push(joinParts(["dossier: ", childLabel, " is a symbolic link or special file"])); // link or special note
+        continue; // never follow a link into the walk
+      } // end of the link and special-file check
+      if (info.isDirectory()) { // folders are walked, not measured
+        walk(childPath, childLabel); // recurse into the subfolder
+      } else { // a plain file adds its size to the total
+        byteTotal += info.size; // running byte total for game/
+      } // end of the file-versus-folder split
+    } // end of the per-entry loop
+  } // end of walk
+
+  if (!fs.existsSync(gameDir)) { // no game/ folder beside this file
+    notes.push(joinParts(["dossier: ", "game/", " is missing", "; it holds ", "index.html", " at its root"])); // missing game note
+  } else { // game/ exists, so walk it and check the totals
+    walk(gameDir, "game"); // recursive walk from the game root
+    if (entryCount > 993) { // too many files and folders
+      notes.push(joinParts(["dossier cap: ", "game/", " has ", String(entryCount), " files and directories", " with max 993"])); // too-many-entries note
+    } // end of the entry-count check
+    if (byteTotal > 50331648) { // too many bytes in total
+      notes.push(joinParts(["dossier cap: ", "game/", " comes to ", String(byteTotal), " bytes", " with max 50331648"])); // too-many-bytes note
+    } // end of the byte-total check
+    if (!fs.existsSync(path.join(gameDir, "index.html"))) { // the entry page must be there
+      notes.push(joinParts(["dossier: ", "game/index.html", " is missing", "; it is the page ", "a browser opens"])); // missing index note
+    } // end of the missing-index check
+  } // end of the game/ checks
+
+  const shotNamePattern = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/; // valid screenshot names, 1 to 128 characters
+  if (!fs.existsSync(shotsDir)) { // no screenshots/ folder beside this file
+    notes.push(joinParts(["dossier: ", "screenshots/", " is missing", "; it holds ", "the screenshots", ", the first by name ", "the cover"])); // missing screenshots note
+  } else { // screenshots/ exists, so inspect what it holds
+    let shotNames: string[] = []; // file names inside screenshots/
+    try { // listing can fail on permissions
+      shotNames = fs.readdirSync(shotsDir); // plain names, no type info needed
+    } catch { // an unreadable screenshots folder is itself a refusal
+      notes.push(joinParts(["dossier: ", "screenshots/", " cannot be read"])); // unreadable screenshots note
+    } // end of the screenshots listing guard
+    const imageNames = shotNames.filter((name) => { // keep only image files
+      const lower = name.toLowerCase(); // extension check is case-insensitive
+      return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg"); // image extensions only
+    }); // end of the image filter
+    if (imageNames.length === 0) { // no image at all in the folder
+      notes.push(joinParts(["dossier: ", "screenshots/", " holds no image"])); // no-image note
+    } // end of the no-image check
+    if (shotNames.length > 4) { // more than four files in total
+      notes.push(joinParts(["dossier cap: ", "screenshots/", " has ", String(shotNames.length), " files", " with max 4"])); // too-many-screenshots note
+    } // end of the too-many-screenshots check
+    for (const name of shotNames) { // check every file in the folder
+      const shotPath = path.join(shotsDir, name); // full path of this screenshot
+      if (!shotNamePattern.test(name)) { // names must match the allowed shape
+        notes.push(joinParts(["dossier: ", name, " — ", "a name is ", "letters, digits and ", "dot underscore hyphen", ", 1 to 128 characters"])); // bad-name note
+      } // end of the bad-name check
+      let shotInfo: fs.Stats | null = null; // stat result for this screenshot
+      try { // stat can fail on a dangling link
+        shotInfo = fs.statSync(shotPath); // follow links here, the file must be real
+      } catch { // an unreadable screenshot cannot be checked
+        continue; // move on to the next screenshot
+      } // end of the screenshot stat guard
+      if (shotInfo.size > 262144) { // screenshots may not pass 256 KiB
+        notes.push(joinParts(["dossier cap: ", name, " is over 256 KiB"])); // oversize screenshot note
+      } // end of the oversize check
+      let head = Buffer.alloc(0); // first bytes of the file, for the magic check
+      try { // reading the head can fail on permissions
+        const handle = fs.openSync(shotPath, "r"); // open read-only for the head bytes
+        try { // the read itself is guarded so the handle always closes
+          const buffer = Buffer.alloc(8); // room for the first eight bytes
+          const read = fs.readSync(handle, buffer, 0, 8, 0); // read up to eight bytes
+          head = buffer.subarray(0, read); // keep only what was actually read
+        } finally { // the handle must close either way
+          fs.closeSync(handle); // close the read handle
+        } // end of the head-read guard
+      } catch { // a file whose head cannot be read is not a usable image
+        notes.push(joinParts(["dossier: ", name, " is neither a PNG nor a JPEG"])); // unreadable head reads as non-image
+        continue; // move on to the next screenshot
+      } // end of the head-read guard
+      const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]; // PNG signature bytes
+      const isPng = pngMagic.every((byte, index) => head[index] === byte); // every magic byte must match
+      const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff; // JPEG starts FF D8 FF
+      if (!isPng && !isJpeg) { // neither magic matches, so this is not an image
+        notes.push(joinParts(["dossier: ", name, " is neither a PNG nor a JPEG"])); // non-image note
+      } // end of the magic check
+    } // end of the per-screenshot loop
+  } // end of the screenshots/ checks
+  return notes; // every refusal line found, in check order
+} // end of collectRefusals
+
+// Main flow: copy the game and screenshots, then build and write the dossier.
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output"; // grader output dir, or /output by default
+const here = path.dirname(url.fileURLToPath(import.meta.url)); // folder holding this file
+const gameSource = path.join(here, "game"); // the finished game beside this file
+const shotsSource = path.join(here, "screenshots"); // the screenshots beside this file
+const gameTarget = path.join(outDir, "game"); // where the game lands in the output
+const shotsTarget = path.join(outDir, "screenshots"); // where the screenshots land
+
+fs.mkdirSync(outDir, { recursive: true }); // create the output directory
+fs.cpSync(gameSource, gameTarget, { recursive: true }); // copy the whole game folder
+fs.mkdirSync(shotsTarget, { recursive: true }); // create the screenshots output folder
+if (fs.existsSync(shotsSource)) { // screenshots are copied only when present
+  fs.cpSync(shotsSource, shotsTarget, { recursive: true }); // copy the screenshots folder
+} // end of the conditional screenshots copy
+
+try { // building the dossier can refuse the hand-in
+  const built = buildDossier(outDir, caps); // the vendored builder checks every cap
+  if (typeof built === "string") { // the builder may hand back plain text
+    fs.writeFileSync(path.join(outDir, "dossier.json"), built); // write the text as-is
+  } else if (built instanceof Uint8Array) { // or it may hand back raw bytes
+    fs.writeFileSync(path.join(outDir, "dossier.json"), built); // write the bytes as-is
+  } else { // anything else is a plain object to serialise
+    fs.writeFileSync(path.join(outDir, "dossier.json"), JSON.stringify(built, null, 2)); // serialise the object
+  } // end of the dossier write
+} catch (error) { // a refusal lands here
+  if (!(error instanceof DossierError)) { // only dossier errors get the friendly report
+    throw error; // anything else is a real bug, so rethrow it
+  } // end of the non-dossier error guard
+  const refusals = collectRefusals(gameTarget, shotsTarget); // refusal lines from the copied folders
+  for (const line of refusals) { // print every refusal to stderr
+    console.error("main.ts: " + line); // prefixed so the source is obvious
+  } // end of the refusal printing loop
+  const message = error instanceof Error ? error.message : String(error); // the builder's own message
+  console.error("main.ts: buildDossier stopped at: " + message); // the stopping point, printed last
+  process.exitCode = 1; // mark the hand-in as failed
+} // end of the dossier build guard

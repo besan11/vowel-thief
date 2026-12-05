@@ -1,15 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
+<html lang="en"> <!-- page shell for the Vowel Thief word game -->
+<head> <!-- head: metadata plus the stylesheet link -->
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vowel Thief — Catch the Word, Restore the Vowels</title>
-<meta name="description" content="Vowel Thief: a thief stole every vowel. Restore them from the clues, catch ten words, and unlock the Vowel Vault.">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-<main id="app" class="app-root" aria-live="polite"></main>
-<noscript><p class="noscript-note">Vowel Thief needs JavaScript to play. Please enable it and reload.</p></noscript>
-<script type="module" src="./src/main.js"></script>
-</body>
-</html>
+<meta content="width=device-width, initial-scale=1" name="viewport">
+<title>Vowel Thief</title> <!-- the browser tab title -->
+<link href="styles.css" rel="stylesheet"> <!-- the detective-board styles -->
+</head> <!-- end of the document head -->
+<body> <!-- body: a single mount point for the game -->
+<main aria-live="polite" class="app-root" id="app"></main> <!-- the game renders everything here -->
+<script src="./src/main.js" type="module"></script> <!-- the game entry point -->
+</body> <!-- end of the document body -->
+</html> <!-- end of the Vowel Thief page -->
